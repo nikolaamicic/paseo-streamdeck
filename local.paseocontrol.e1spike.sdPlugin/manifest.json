@@ -43,7 +43,7 @@
           "Push": "First usage item"
         }
       },
-      "PropertyInspectorPath": "ui/connection.html",
+      "PropertyInspectorPath": "ui/usage.html",
       "SupportedInMultiActions": false,
       "States": [
         {

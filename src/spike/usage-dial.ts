@@ -2,8 +2,11 @@ import type { Timers } from "../paseo/deadline.ts";
 import type { UsageState } from "../usage/usage-poller.ts";
 import {
   usageDisplay,
+  usageAccounts,
+  usageForAccount,
   usageIndex,
   usageItems,
+  type UsageAccountOption,
   type UsageDisplay,
   type UsageFacts,
   type UsageItem,
@@ -81,6 +84,8 @@ interface UsageDial {
   readonly handle: UsageDialHandle;
   /** Key of the shown item; null before the first data. */
   key: string | null;
+  /** The login this dial is set to; null shows every account. */
+  account: string | null;
   readonly renderer: StripRenderer<UsageFeedback>;
   readonly scroller: TextScroller;
   base: UsageDisplay | null;
@@ -128,7 +133,7 @@ export class UsageDials {
   }
 
   /** A (re)appearing dial starts on the first item with fresh timers. */
-  appear(handle: UsageDialHandle): void {
+  appear(handle: UsageDialHandle, account: string | null = null): void {
     this.disappear(handle.id);
     const renderer = new StripRenderer<UsageFeedback>(
       (payload) => handle.setFeedback(payload),
@@ -144,7 +149,7 @@ export class UsageDials {
         if (base !== null) void renderer.show({ text: usageFrame(base, offsets), preview: null });
       },
     });
-    dial = { handle, key: null, renderer, scroller, base: null };
+    dial = { handle, key: null, account, renderer, scroller, base: null };
     this.dials.set(handle.id, dial);
     this.render(dial);
     this.scheduleRedraw();
@@ -162,10 +167,29 @@ export class UsageDials {
     }
   }
 
+  /** The dial's Account setting changed: it starts again on the first item. */
+  setAccount(contextId: string, account: string | null): void {
+    const dial = this.dials.get(contextId);
+    if (dial === undefined || dial.account === account) return;
+    dial.account = account;
+    dial.key = null;
+    this.render(dial);
+  }
+
+  /** The dial's Account setting; null for every account or an unknown dial. */
+  accountOf(contextId: string): string | null {
+    return this.dials.get(contextId)?.account ?? null;
+  }
+
+  /** The logins that currently report usage, for the Account setting's list. */
+  accounts(): UsageAccountOption[] {
+    return usageAccounts(this.options.state().snapshot);
+  }
+
   /** Next or previous reported item; stops at either end. */
   rotate(contextId: string, ticks: number): UsageDialResult {
     const dial = this.dials.get(contextId);
-    const items = this.items();
+    const items = dial === undefined ? [] : this.items(dial);
     if (dial === undefined || items.length === 0 || !Number.isInteger(ticks)) return "not_current";
     const from = usageIndex(items, dial.key);
     const to = Math.min(Math.max(from + ticks, 0), items.length - 1);
@@ -177,7 +201,7 @@ export class UsageDials {
   /** Back to the first item. */
   press(contextId: string): UsageDialResult {
     const dial = this.dials.get(contextId);
-    const items = this.items();
+    const items = dial === undefined ? [] : this.items(dial);
     if (dial === undefined || items.length === 0) return "not_current";
     const from = usageIndex(items, dial.key);
     dial.key = items[0]?.key ?? null;
@@ -203,18 +227,26 @@ export class UsageDials {
     });
   }
 
-  private items(): UsageItem[] {
-    const snapshot = this.options.state().snapshot;
+  /** The poller's state, narrowed to the dial's account. */
+  private stateFor(dial: UsageDial): UsageState {
+    const state = this.options.state();
+    return state.snapshot === null
+      ? state
+      : { ...state, snapshot: usageForAccount(state.snapshot, dial.account) };
+  }
+
+  private items(dial: UsageDial): UsageItem[] {
+    const snapshot = this.stateFor(dial).snapshot;
     return snapshot === null ? [] : usageItems(snapshot);
   }
 
   private render(dial: UsageDial): void {
-    const items = this.items();
+    const items = this.items(dial);
     const index = usageIndex(items, dial.key);
     // A vanished item moves the dial to the first one for good.
     if (items.length > 0) dial.key = items[index]?.key ?? null;
     const display = usageDisplay(
-      this.options.state(),
+      this.stateFor(dial),
       this.options.facts(),
       index,
       this.options.now(),

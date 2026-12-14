@@ -63,6 +63,35 @@ export function usageItems(snapshot: UsageSnapshot): UsageItem[] {
   });
 }
 
+/** A choice of the Usage dial's Account setting. */
+export interface UsageAccountOption {
+  readonly value: string;
+  readonly label: string;
+}
+
+/** The logins the snapshot reports usage for, each once, by name. */
+export function usageAccounts(snapshot: UsageSnapshot | null): UsageAccountOption[] {
+  const seen = new Map<string, string>();
+  for (const provider of snapshot?.providers ?? []) {
+    if (provider.account !== undefined && !seen.has(provider.account)) {
+      seen.set(provider.account, provider.account);
+    }
+  }
+  return [...seen.keys()].sort().map((account) => ({ value: account, label: account }));
+}
+
+/** The snapshot narrowed to one login; `null` keeps every provider. */
+export function usageForAccount(snapshot: UsageSnapshot, account: string | null): UsageSnapshot {
+  if (account === null) return snapshot;
+  const providers = snapshot.providers.filter((provider) => provider.account === account);
+  const kept = new Set(providers.map((provider) => provider.providerId));
+  return {
+    ...snapshot,
+    providers,
+    entries: snapshot.entries.filter((entry) => kept.has(entry.providerId)),
+  };
+}
+
 /** Position of `key`, or 0 when it is gone or none was chosen. */
 export function usageIndex(items: readonly UsageItem[], key: string | null): number {
   const index = key === null ? -1 : items.findIndex((item) => item.key === key);
@@ -131,12 +160,16 @@ function balanceBar(balance: UsageBalanceEntry): number | null {
 
 function balanceDisplay(balance: UsageBalanceEntry, now: number) {
   const reset = formatReset(balance.resetsAt, now);
+  // Money is shown as what was spent: a pay-as-you-go account has no quota to
+  // run down, and its limit is a cap, not an allowance.
   const value =
-    balance.remaining !== null
-      ? `${amountText(balance, balance.remaining)} left`
-      : balance.used !== null
-        ? `${amountText(balance, balance.used)} used`
-        : "—";
+    balance.unit === "usd" && balance.used !== null
+      ? `${amountText(balance, balance.used)} spent`
+      : balance.remaining !== null
+        ? `${amountText(balance, balance.remaining)} left`
+        : balance.used !== null
+          ? `${amountText(balance, balance.used)} used`
+          : "—";
   const unit = balance.unit === "usd" ? "" : ` ${balance.unit}`;
   let hint: string;
   if (balance.limit !== null) {
@@ -175,7 +208,7 @@ function itemTitle(item: UsageItem): string {
   if (item.kind === "provider") return item.provider.name;
   const entry = item.entry;
   const own = entry.kind === "window" ? (entry.shortLabel ?? entry.label) : entry.label;
-  return `${entry.providerName} · ${knownEntryName(entry.key) ?? own}`;
+  return `${entry.providerName} · ${knownEntryName(entry.nameKey ?? entry.key) ?? own}`;
 }
 
 function message(value: string, hint: string): UsageDisplay {

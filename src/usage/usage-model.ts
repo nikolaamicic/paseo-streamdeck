@@ -12,9 +12,10 @@ import { providerName } from "./usage-names.ts";
  *
  * Kept: provider and window identity, window and balance labels,
  * percentages, balances, reset times and tone. Not kept: provider error
- * text, plan label and the provider's `displayName`, which can carry
- * account details (seen on the device, 2026-11-16); the provider name comes
- * from its ID (usage-names.ts).
+ * text and plan label. The login named at the end of the provider's
+ * `displayName` is kept, shortened (accountName), because one provider ID
+ * can report several logins and the dial has to tell them apart; without
+ * one the provider name comes from its ID (usage-names.ts).
  * A missing or invalid value is unknown (null), never 0.
  */
 
@@ -26,11 +27,19 @@ export interface ProviderUsage {
   readonly providerId: string;
   readonly name: string;
   readonly status: ProviderUsageStatus;
+  /** The login this entry reports for, as the daemon named it; absent when none. */
+  readonly account?: string;
 }
 
 interface EntryBase {
   /** Stable identity across refreshes: provider, kind and the daemon's own ID. */
   readonly key: string;
+  /**
+   * The key without the account, for looking up a known entry name; absent
+   * when it is the same as `key`.
+   */
+  readonly nameKey?: string;
+  /** With an account, the provider's ID and the account: one login's identity. */
   readonly providerId: string;
   readonly providerName: string;
   readonly id: string;
@@ -219,6 +228,7 @@ function parseWindow(
   providerId: string,
   providerName: string,
   seen: Set<string>,
+  baseProviderId: string = providerId,
 ): UsageWindowEntry | null {
   const entryId = isRecord(window) ? id(window["id"]) : null;
   const windowLabel = isRecord(window) ? label(window["label"]) : null;
@@ -229,6 +239,7 @@ function parseWindow(
   return {
     kind: "window",
     key: key(providerId, "window", entryId),
+    ...(baseProviderId === providerId ? {} : { nameKey: key(baseProviderId, "window", entryId) }),
     providerId,
     providerName,
     id: entryId,
@@ -252,6 +263,7 @@ function parseBalance(
   providerId: string,
   providerName: string,
   seen: Set<string>,
+  baseProviderId: string = providerId,
 ): UsageBalanceEntry | null {
   const entryId = isRecord(balance) ? id(balance["id"]) : null;
   const balanceLabel = isRecord(balance) ? label(balance["label"]) : null;
@@ -269,6 +281,7 @@ function parseBalance(
   return {
     kind: "balance",
     key: key(providerId, "balance", entryId),
+    ...(baseProviderId === providerId ? {} : { nameKey: key(baseProviderId, "balance", entryId) }),
     providerId,
     providerName,
     id: entryId,
@@ -280,6 +293,27 @@ function parseBalance(
     resetsAt: timestamp(balance["resetsAt"]),
     tone: tone(balance["tone"]),
   };
+}
+
+/**
+ * The login a provider entry reports for, from the "(…)" that ends its
+ * `displayName` ("Claude (me@example.com)"); null when there is none. A
+ * source with several logins sends one entry per login under one provider
+ * ID, so this is what tells them apart.
+ */
+function accountOf(displayName: unknown): string | null {
+  const text = label(displayName);
+  const match = text === null ? null : /\(([^()]+)\)$/u.exec(text);
+  const account = match?.[1]?.trim();
+  return account === undefined || account === "" ? null : account;
+}
+
+/** A name short enough for a dial title: an email's domain without its ending. */
+export function accountName(account: string): string {
+  const domain = /^[^@\s]+@([^@\s]+)$/u.exec(account)?.[1];
+  if (domain === undefined) return account;
+  const parts = domain.split(".");
+  return parts.length > 1 ? parts.slice(0, -1).join(".") : domain;
 }
 
 /** Reads the listUsage payload; null when it is not a usage list at all. */
@@ -294,23 +328,40 @@ export function parseUsageList(payload: unknown): UsageSnapshot | null {
       skipped += 1;
       continue;
     }
-    const providerId = id(raw["providerId"]);
+    const baseProviderId = id(raw["providerId"]);
+    const account = accountOf(raw["displayName"]);
+    const providerId =
+      baseProviderId !== null && account !== null
+        ? `${baseProviderId} (${account})`
+        : baseProviderId;
     const status = raw["status"];
     if (providerId === null || seenProviders.has(providerId) || !isOneOf(STATUSES, status)) {
       skipped += 1;
       continue;
     }
     seenProviders.add(providerId);
-    const name = providerName(providerId);
-    providers.push({ providerId, name, status });
+    const name = account !== null ? accountName(account) : providerName(providerId);
+    providers.push({ providerId, name, status, ...(account !== null ? { account } : {}) });
     const seenEntries = new Set<string>();
     for (const window of list(raw["windows"])) {
-      const entry = parseWindow(window, providerId, name, seenEntries);
+      const entry = parseWindow(
+        window,
+        providerId,
+        name,
+        seenEntries,
+        baseProviderId ?? providerId,
+      );
       if (entry === null) skipped += 1;
       else entries.push(entry);
     }
     for (const balance of list(raw["balances"])) {
-      const entry = parseBalance(balance, providerId, name, seenEntries);
+      const entry = parseBalance(
+        balance,
+        providerId,
+        name,
+        seenEntries,
+        baseProviderId ?? providerId,
+      );
       if (entry === null) skipped += 1;
       else entries.push(entry);
     }
