@@ -27,6 +27,8 @@ export interface ProviderUsage {
   readonly providerId: string;
   readonly name: string;
   readonly status: ProviderUsageStatus;
+  /** The login this entry reports for, as the daemon named it; absent when none. */
+  readonly account?: string;
 }
 
 interface EntryBase {
@@ -339,7 +341,7 @@ export function parseUsageList(payload: unknown): UsageSnapshot | null {
     }
     seenProviders.add(providerId);
     const name = account !== null ? accountName(account) : providerName(providerId);
-    providers.push({ providerId, name, status });
+    providers.push({ providerId, name, status, ...(account !== null ? { account } : {}) });
     const seenEntries = new Set<string>();
     for (const window of list(raw["windows"])) {
       const entry = parseWindow(

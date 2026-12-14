@@ -161,10 +161,28 @@ class UsageDialAction extends InspectorAction {
   override onWillAppear(ev: WillAppearEvent): void {
     if (!ev.action.isDial()) return;
     const action = ev.action;
-    runtime.usage.appeared({
-      id: action.id,
-      setFeedback: (payload) => action.setFeedback(payload),
-    });
+    runtime.usage.appeared(
+      {
+        id: action.id,
+        setFeedback: (payload) => action.setFeedback(payload),
+      },
+      ev.payload.settings,
+    );
+  }
+
+  override onDidReceiveSettings(ev: DidReceiveSettingsEvent): void {
+    runtime.usage.settingsReceived(ev.action.id, ev.payload.settings);
+  }
+
+  /** The Account setting's messages; everything else is the connection's. */
+  override async onSendToPlugin(ev: InspectorMessageEvent): Promise<void> {
+    const answer = runtime.usage.inspectorMessage(ev.action.id, ev.payload);
+    if (answer === null) {
+      await super.onSendToPlugin(ev);
+      return;
+    }
+    if (answer.save !== null) await ev.action.setSettings(answer.save);
+    await sendInspectorView(streamDeck.ui, ev.action.id, answer.view);
   }
 
   override onWillDisappear(ev: WillDisappearEvent): void {

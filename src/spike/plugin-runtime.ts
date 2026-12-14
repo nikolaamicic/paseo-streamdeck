@@ -91,7 +91,10 @@ export interface PluginRuntime {
     | "inspectorShown"
     | "inspectorMessage"
   >;
-  readonly usage: Pick<UsageDialEvents, "appeared" | "disappeared" | "rotated" | "pressed">;
+  readonly usage: Pick<
+    UsageDialEvents,
+    "appeared" | "disappeared" | "rotated" | "pressed" | "settingsReceived" | "inspectorMessage"
+  >;
   readonly attention: Pick<AttentionDialEvents, "appeared" | "disappeared" | "rotated" | "pressed">;
   /**
    * The connection's Save and status (C4a2) and the inspector protocol of
