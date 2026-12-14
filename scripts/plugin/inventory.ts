@@ -35,6 +35,8 @@ export const EXPECTED_FILES: readonly string[] = [
   "manifest.json",
   "ui/connection.html",
   "ui/connection.js",
+  "ui/usage.html",
+  "ui/usage.js",
   "ui/workspace.html",
   "ui/workspace.js",
 ];
