@@ -175,7 +175,7 @@ function itemTitle(item: UsageItem): string {
   if (item.kind === "provider") return item.provider.name;
   const entry = item.entry;
   const own = entry.kind === "window" ? (entry.shortLabel ?? entry.label) : entry.label;
-  return `${entry.providerName} · ${knownEntryName(entry.key) ?? own}`;
+  return `${entry.providerName} · ${knownEntryName(entry.nameKey ?? entry.key) ?? own}`;
 }
 
 function message(value: string, hint: string): UsageDisplay {
