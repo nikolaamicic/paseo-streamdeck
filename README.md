@@ -33,7 +33,7 @@ These illustrations show the plugin with sample data.
 - macOS 12 or later and the Stream Deck app 7.1 or later (from the plugin
   manifest); the plugin runs on the Node.js 24 runtime of the Stream Deck app.
 - A Stream Deck + (eight keys and four dials with a touch strip).
-- Paseo with its daemon running on the same Mac, **without a password**.
+- Paseo with its daemon running on the same Mac. A daemon password is fine: the plugin signs in with the daemon's local credential (`~/.paseo/local-credential`), as the `paseo` CLI does.
   The plugin is built with the Paseo client libraries 0.15.4; the version of
   the Paseo daemon it was used with has not been recorded, so which daemon
   versions work is not known.
@@ -84,7 +84,7 @@ Place the actions of the **Paseo Control** category:
 ## Limitations
 
 - Only the first 200 agents of the daemon are seen.
-- Only a local daemon without a password is supported.
+- Only a local daemon is supported.
 - The interface is in English only.
 - Tested on one Mac and one Stream Deck +; other macOS, Stream Deck app and
   Paseo versions are untested.
