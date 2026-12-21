@@ -51,8 +51,8 @@ describe("SDK adapters and registration (child process)", () => {
     );
     assert.match(
       result.output,
-      /ℹ pass 13\b/,
-      "all thirteen checks ran (the E1 key check went with the action)",
+      /ℹ pass 14\b/,
+      "all fourteen checks ran (the E1 key check went with the action)",
     );
     assert.match(result.output, /ℹ fail 0\b/);
   });

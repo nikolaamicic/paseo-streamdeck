@@ -76,7 +76,9 @@ Place the actions of the **Paseo Control** category:
   Property Inspector; it is kept after a restart.
 - **Agent pages:** turn to page through the keys, eight agents per page;
   press for page 1.
-- **Usage:** account usage reported by Paseo (quota windows and balances).
+- **Usage:** account usage reported by Paseo (quota windows and balances). When
+  Paseo reports several logins, each is titled with a short form of its account,
+  and a dial's settings can limit it to one account.
 - **Attention:** agents that wait for an answer, an approval or have an
   error; press to open the shown agent.
 - **Keys:** each key shows an agent's status, title and project; a press

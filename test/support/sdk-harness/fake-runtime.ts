@@ -57,6 +57,11 @@ export function createPluginRuntime(deps: unknown) {
       disappeared: voidPort("usage", "disappeared"),
       rotated: asyncPort("usage", "rotated"),
       pressed: voidPort("usage", "pressed"),
+      settingsReceived: voidPort("usage", "settingsReceived"),
+      inspectorMessage: (...args: unknown[]) => {
+        harness.calls.push({ port: "usage", method: "inspectorMessage", args });
+        return harness.usageAnswer;
+      },
     },
     attention: {
       appeared: voidPort("attention", "appeared"),

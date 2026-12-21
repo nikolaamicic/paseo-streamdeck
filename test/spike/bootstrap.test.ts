@@ -71,7 +71,7 @@ const registrations = HISTORICAL_ORDER.flatMap((name) => [
 ]);
 
 describe("action registration list", () => {
-  it("gives every action a Property Inspector: Workspace its own page, the others the connection page (C4b)", async () => {
+  it("gives every action a Property Inspector: Workspace and Usage their own pages, the others the connection page (C4b)", async () => {
     const manifest: unknown = JSON.parse(
       await readFile(
         new URL("../../local.paseocontrol.e1spike.sdPlugin/manifest.json", import.meta.url),
@@ -86,12 +86,12 @@ describe("action registration list", () => {
       return [Reflect.get(action, "UUID"), Reflect.get(action, "PropertyInspectorPath")];
     });
     assert.equal(paths.length, 5);
+    const ownPages = new Map<unknown, string>([
+      [ACTION_IDS.workspace, "ui/workspace.html"],
+      [ACTION_IDS.usage, "ui/usage.html"],
+    ]);
     for (const [uuid, path] of paths) {
-      assert.equal(
-        path,
-        uuid === ACTION_IDS.workspace ? "ui/workspace.html" : "ui/connection.html",
-        String(uuid),
-      );
+      assert.equal(path, ownPages.get(uuid) ?? "ui/connection.html", String(uuid));
     }
   });
 

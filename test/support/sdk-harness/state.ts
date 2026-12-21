@@ -30,6 +30,8 @@ export interface HarnessState {
   rejectNext: Error | null;
   /** When set, the next call of this "port.method" rejects with `rejectNext`. */
   rejectOnly: string | null;
+  /** What usage.inspectorMessage answers; null: not a Usage page message. */
+  usageAnswer: { readonly save: unknown; readonly view: unknown } | null;
   /** What the fake SDK settings return or deliver (C3a3 forwarding checks). */
   readonly settings: {
     /** The value the next getGlobalSettings resolves with. */
@@ -53,5 +55,6 @@ export const harness: HarnessState = {
   deps: null,
   rejectNext: null,
   rejectOnly: null,
+  usageAnswer: null,
   settings: { answer: null, listeners: [], writes: [], refuseNextWrite: null },
 };
