@@ -33,7 +33,8 @@ These illustrations show the plugin with sample data.
 - macOS 12 or later and the Stream Deck app 7.1 or later (from the plugin
   manifest); the plugin runs on the Node.js 24 runtime of the Stream Deck app.
 - A Stream Deck + (eight keys and four dials with a touch strip).
-- Paseo with its daemon running on the same Mac, **without a password**.
+- Paseo with its daemon running on the same Mac. A daemon with a password needs
+  Paseo 0.22.0 or later: the plugin connects through the daemon's private local socket.
   The plugin is built with the Paseo client libraries 0.15.4; the version of
   the Paseo daemon it was used with has not been recorded, so which daemon
   versions work is not known.
@@ -75,7 +76,9 @@ Place the actions of the **Paseo Control** category:
   Property Inspector; it is kept after a restart.
 - **Agent pages:** turn to page through the keys, eight agents per page;
   press for page 1.
-- **Usage:** account usage reported by Paseo (quota windows and balances).
+- **Usage:** account usage reported by Paseo (quota windows and balances). When
+  Paseo reports several logins, each is titled with a short form of its account,
+  and a dial's settings can limit it to one account.
 - **Attention:** agents that wait for an answer, an approval or have an
   error; press to open the shown agent.
 - **Keys:** each key shows an agent's status, title and project; a press
@@ -84,7 +87,7 @@ Place the actions of the **Paseo Control** category:
 ## Limitations
 
 - Only the first 200 agents of the daemon are seen.
-- Only a local daemon without a password is supported.
+- Only a local daemon is supported; before Paseo 0.22.0, only one without a password.
 - The interface is in English only.
 - Tested on one Mac and one Stream Deck +; other macOS, Stream Deck app and
   Paseo versions are untested.
@@ -94,15 +97,16 @@ Place the actions of the **Paseo Control** category:
 
 ## Privacy
 
-The plugin communicates with the Stream Deck app (through the Stream Deck
-SDK's local connection) and with the local Paseo daemon at the configured
-address. Opening an agent hands a `paseo://` link to macOS (`/usr/bin/open`),
-which opens it in the Paseo app. The plugin sends no telemetry. The plugin's
-own log entries are fixed codes and states (for example `link: connected`),
-plus the Node.js version and platform at start; they contain no agent names,
-titles, messages or paths. The Paseo client library's own logging is reduced
-to log levels. What the Stream Deck app itself logs is outside the plugin's
-control.
+The plugin communicates with the Stream Deck app (through the Stream Deck SDK's
+local connection) and with the local Paseo daemon at the configured address.
+Opening an agent hands a `paseo://` link to macOS (`/usr/bin/open`), which opens
+it in the Paseo app. For a daemon address on this Mac, the plugin reads
+`~/.paseo/paseo.pid` to find the daemon's private local socket and connects
+through it. The plugin sends no telemetry. The plugin's own log entries are
+fixed codes and states (for example `link: connected`), plus the Node.js version
+and platform at start; they contain no agent names, titles, messages or paths.
+The Paseo client library's own logging is reduced to log levels. What the Stream
+Deck app itself logs is outside the plugin's control.
 
 ## Build from source
 

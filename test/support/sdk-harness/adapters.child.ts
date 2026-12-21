@@ -362,31 +362,72 @@ describe("the real plugin.ts under a fake SDK and runtime", () => {
     assert.deepEqual(described(harness.calls.slice(-1), action), [["pages.pressed", "action"]]);
   });
 
-  it("Usage dial: keys are ignored; id and feedback only; the turn is awaited, the press is by ID", async () => {
+  it("Usage dial: keys are ignored; id, feedback and raw settings; the turn is awaited, the press is by ID", async () => {
     const usage = registered("local.paseocontrol.e1spike.usage");
     assert.deepEqual(
       portCalls(() => fire(usage, "onWillAppear", { action: fakeAction("key") })),
       [],
     );
     const action = fakeAction("dial");
-    const appeared = portCalls(() => fire(usage, "onWillAppear", { action }));
+    const settings = { account: "Source (login)" };
+    const appeared = portCalls(() =>
+      fire(usage, "onWillAppear", { action, payload: { settings } }),
+    );
     const handle = lastHandle(appeared);
+    assert.equal(appeared[0]?.args[1], settings, "the raw settings object");
     assert.deepEqual(Object.keys(handle).sort(), ["id", "setFeedback"]);
     assert.equal(Reflect.get(handle, "id"), "ctx-1");
     const strip = { counter: "1/1" };
     await callHandle(handle, "setFeedback", strip);
     assert.equal(action.calls[0]?.self, action);
     assert.equal(action.calls[0].args[0], strip);
+    const changed = { account: "all" };
     const calls = portCalls(() => {
+      assert.equal(
+        fire(usage, "onDidReceiveSettings", { action, payload: { settings: changed } }),
+        undefined,
+      );
       assert.equal(fire(usage, "onWillDisappear", { action }), undefined);
       assert.equal(fire(usage, "onDialDown", { action }), undefined);
     });
     assert.deepEqual(described(calls, action), [
+      ["usage.settingsReceived", "ctx-1", changed],
       ["usage.disappeared", "ctx-1"],
       ["usage.pressed", "ctx-1"],
     ]);
     await assertAwaitsPort(() => fire(usage, "onDialRotate", { action, payload: { ticks: 2 } }));
     assert.deepEqual(described(harness.calls.slice(-1), action), [["usage.rotated", "action", 2]]);
+  });
+
+  it("Usage dial's inspector: a choice is saved and answered; a refresh is only answered", async () => {
+    const usage = registered("local.paseocontrol.e1spike.usage");
+    const action = fakeAction("dial");
+    const view = { context: "ctx-1", type: "usage_view" };
+    const save = { account: "Source (login)" };
+    const choose = { type: "usage_choose", value: "Source (login)" };
+    const refresh = { type: "usage_refresh" };
+    const mark = harness.calls.length;
+    const sent = harness.inspector.length;
+    harness.uiAction = { id: "ctx-1" };
+    try {
+      harness.usageAnswer = { save, view };
+      await fire(usage, "onSendToPlugin", { action, payload: choose });
+      harness.usageAnswer = { save: null, view };
+      await fire(usage, "onSendToPlugin", { action, payload: refresh });
+    } finally {
+      harness.usageAnswer = null;
+      harness.uiAction = null;
+    }
+    assert.deepEqual(described(harness.calls.slice(mark), action), [
+      ["usage.inspectorMessage", "ctx-1", choose],
+      ["usage.inspectorMessage", "ctx-1", refresh],
+    ]);
+    assert.deepEqual(
+      action.calls.map((call) => [call.method, call.self === action, call.args[0]]),
+      [["setSettings", true, save]],
+      "saved once, for the choice",
+    );
+    assert.deepEqual(harness.inspector.slice(sent), [view, view]);
   });
 
   it("Attention dial: keys are ignored; id and feedback only; turn by ID and ticks; the press is awaited", async () => {
